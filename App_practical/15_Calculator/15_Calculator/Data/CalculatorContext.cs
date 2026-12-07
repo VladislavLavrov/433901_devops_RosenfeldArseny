@@ -1,4 +1,4 @@
-﻿using _15_Calculator.Models;
+using _15_Calculator.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace _15_Calculator.Data
@@ -14,7 +14,7 @@ namespace _15_Calculator.Data
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            // ничего дополнительно не нужно
+            // Дополнительная конфигурация модели не требуется.
         }
     }
 }

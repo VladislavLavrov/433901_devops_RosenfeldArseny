@@ -1,12 +1,11 @@
-﻿using Confluent.Kafka;
+using Confluent.Kafka;
 using Microsoft.Extensions.Configuration;
-using System;
 
 namespace _15_Calculator.Services
 {
     public class KafkaProducerHandler : IDisposable
     {
-        IProducer<byte[], byte[]> kafkaProducer;
+        private readonly IProducer<byte[], byte[]> _kafkaProducer;
 
         public KafkaProducerHandler(IConfiguration config)
         {
@@ -16,18 +15,21 @@ namespace _15_Calculator.Services
                 SaslMechanism = SaslMechanism.Plain,
                 SecurityProtocol = SecurityProtocol.Plaintext
             };
-            kafkaProducer = new ProducerBuilder<byte[], byte[]>(producerConfig).Build();
+
+            _kafkaProducer = new ProducerBuilder<byte[], byte[]>(producerConfig).Build();
         }
 
-        public Task ProduceAsync(string topic, Message<byte[], byte[]> message)
-            => kafkaProducer.ProduceAsync(topic, message);
+        public Task<DeliveryResult<byte[], byte[]>> ProduceAsync(
+            string topic,
+            Message<byte[], byte[]> message)
+            => _kafkaProducer.ProduceAsync(topic, message);
 
         public void Flush(TimeSpan timeout)
-            => kafkaProducer.Flush(timeout);
+            => _kafkaProducer.Flush(timeout);
 
         public void Dispose()
         {
-            kafkaProducer.Dispose();
+            _kafkaProducer.Dispose();
         }
     }
 }

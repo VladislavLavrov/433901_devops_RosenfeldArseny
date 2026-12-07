@@ -20,7 +20,9 @@ namespace _15_Calculator.Controllers
 
         public IActionResult Index()
         {
-            var data = _context.DataInputVariants.OrderByDescending(x => x.ID_DataInputVariant).ToList();
+            var data = _context.DataInputVariants
+                .OrderByDescending(x => x.ID_DataInputVariant)
+                .ToList();
             return View(data);
         }
 
@@ -38,7 +40,9 @@ namespace _15_Calculator.Controllers
             var json = JsonSerializer.Serialize(dataInputVariant);
             var bytes = System.Text.Encoding.UTF8.GetBytes(json);
 
-            await _producer.ProduceAsync("rozenfeld_15", new Message<byte[], byte[]> { Value = bytes });
+            await _producer.ProduceAsync(
+                "rozenfeld_15",
+                new Message<byte[], byte[]> { Value = bytes });
 
             return RedirectToAction(nameof(Index));
         }

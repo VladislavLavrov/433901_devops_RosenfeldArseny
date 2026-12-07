@@ -1,4 +1,4 @@
-﻿using Confluent.Kafka;
+using Confluent.Kafka;
 using _15_Calculator.Data;
 using _15_Calculator.Models;
 using Microsoft.Extensions.Hosting;
@@ -19,7 +19,7 @@ namespace _15_Calculator.Services
             var consumerConfig = new ConsumerConfig
             {
                 BootstrapServers = config["Kafka:ConsumerSettings:BootstrapServers"],
-                GroupId = config["Kafka:ConsumerSettings:GroupId"] ?? "lavrov_15",
+                GroupId = config["Kafka:ConsumerSettings:GroupId"] ?? "rozenfeld_15_group",
                 SaslMechanism = SaslMechanism.Plain,
                 SecurityProtocol = SecurityProtocol.Plaintext,
                 AutoOffsetReset = AutoOffsetReset.Earliest,
@@ -27,7 +27,7 @@ namespace _15_Calculator.Services
             };
 
             _kafkaConsumer = new ConsumerBuilder<Null, string>(consumerConfig).Build();
-            _topic = config["Kafka:TopicName"] ?? "lavrov";
+            _topic = config["Kafka:TopicName"] ?? "rozenfeld_15";
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -43,11 +43,12 @@ namespace _15_Calculator.Services
 
                     if (inputData != null)
                     {
-                        // Считаем
-                        var result = CalculatorLibrary.CalculateOperation(inputData.Operand_1, inputData.Operand_2, inputData.Type_operation);
+                        var result = CalculatorLibrary.CalculateOperation(
+                            inputData.Operand_1,
+                            inputData.Operand_2,
+                            inputData.Type_operation);
                         inputData.Result = result.ToString();
 
-                        // Сохраняем в БД
                         using (var scope = _serviceProvider.CreateScope())
                         {
                             var context = scope.ServiceProvider.GetRequiredService<CalculatorContext>();
@@ -58,10 +59,14 @@ namespace _15_Calculator.Services
                         Console.WriteLine($"Message key: {cr.Message.Key}, value: {cr.Message.Value}");
                     }
                 }
-                catch (OperationCanceledException) { break; }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
                 catch (ConsumeException e)
                 {
-                    if (e.Error.IsFatal) break;
+                    if (e.Error.IsFatal)
+                        break;
                 }
                 catch (Exception e)
                 {
