@@ -1,78 +1,57 @@
-using _15_Calculator.Data;
-using _15_Calculator.Services;
-using Microsoft.EntityFrameworkCore;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
-
 builder.Services.AddControllersWithViews();
 
-string mariadbCS = builder.Configuration.GetConnectionString("DefaultConnection")
-    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
-builder.Services.AddDbContext<CalculatorContext>(options =>
-    options.UseMySql(mariadbCS, new MySqlServerVersion(new Version(10, 5, 15))));
-
-builder.Services.AddSingleton<KafkaProducerHandler>();
-builder.Services.AddHostedService<KafkaConsumerService>();
-
-// OpenTelemetry: собираем встроенные метрики ASP.NET Core, Kestrel и .NET Runtime.
+// Встроенные метрики ASP.NET Core (.NET 8) и экспорт в Prometheus.
 builder.Services.AddOpenTelemetry()
-    .ConfigureResource(resource => resource.AddService(serviceName: "calculator-15"))
-    .WithMetrics(meterProviderBuilder =>
-    {
-        meterProviderBuilder
-            .AddMeter(
-                "Microsoft.AspNetCore.Hosting",
-                "Microsoft.AspNetCore.Server.Kestrel",
-                "Microsoft.AspNetCore.Http.Connections",
-                "System.Runtime")
-            .AddView(
-                "http.server.request.duration",
-                new ExplicitBucketHistogramConfiguration
-                {
-                    Boundaries = new double[]
-                    {
-                        0, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
-                        0.25, 0.5, 0.75, 1, 2.5, 5, 7.5, 10
-                    }
-                })
-            .AddPrometheusExporter();
-    });
+    .ConfigureResource(resource => resource.AddService("calculator-15"))
+    .WithMetrics(metrics => metrics
+        .AddMeter("Microsoft.AspNetCore.Hosting",
+                  "Microsoft.AspNetCore.Server.Kestrel",
+                  "Microsoft.AspNetCore.Http.Connections",
+                  "Calculator15")
+        .AddView("http.server.request.duration",
+            new ExplicitBucketHistogramConfiguration
+            {
+                Boundaries = new double[] { 0.005, 0.01, 0.025, 0.05, 0.1,
+                    0.25, 0.5, 0.75, 1, 2.5, 5, 10 }
+            })
+        .AddPrometheusExporter());
 
 var app = builder.Build();
-
 if (!app.Environment.IsDevelopment())
-{
     app.UseExceptionHandler("/Calculator/Error");
-    app.UseHsts();
-}
 
-app.UseHttpsRedirection();
-app.UseStaticFiles();
-app.UseRouting();
-
-// Метрики доступны только через внутренний Kestrel endpoint 5016.
-// Внешний веб-порт приложения 5015 не публикует /metrics.
+// Порт 5016 доступен внутри Docker; порт 5015 обслуживает интерфейс.
+// Не перенаправляем HTTP на HTTPS: TLS здесь не настроен.
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.Equals("/metrics", StringComparison.OrdinalIgnoreCase)
-        && context.Connection.LocalPort != 5016)
+    var internalPort = context.Connection.LocalPort == 5016;
+    var internalPath = context.Request.Path.StartsWithSegments("/metrics") ||
+                       context.Request.Path.StartsWithSegments("/demo");
+    if (internalPort != internalPath)
     {
-        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        context.Response.StatusCode = 404;
         return;
     }
-
     await next();
 });
+app.UseStaticFiles();
+app.UseRouting();
+app.MapControllerRoute("default", "{controller=Calculator}/{action=Index}/{id?}");
+app.MapGet("/healthz", () => Results.Ok("OK"));
+app.MapPrometheusScrapingEndpoint();
 
-app.UseAuthorization();
-
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Calculator}/{action=Index}/{id?}");
-
-// Endpoint сбора метрик для Prometheus. Запросы к /metrics исключены из HTTP-метрик.
-app.MapPrometheusScrapingEndpoint().DisableHttpMetrics();
-
+// Управляемая демонстрация HTTP 500 и задержки, только на внутреннем порту.
+if (app.Configuration.GetValue<bool>("Demo:Enabled"))
+{
+    app.MapGet("/demo/error", () => Results.StatusCode(500));
+    app.MapGet("/demo/slow", async (CancellationToken ct) =>
+    {
+        await Task.Delay(900, ct);
+        return Results.Ok("Slow response");
+    });
+}
 app.Run();

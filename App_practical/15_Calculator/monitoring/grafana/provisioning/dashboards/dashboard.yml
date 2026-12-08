@@ -1,12 +1,11 @@
 apiVersion: 1
-
 providers:
-  - name: "Calculator 15"
+  - name: calculator-15
     orgId: 1
-    folder: "DevOps"
+    folder: DevOps
     type: file
-    disableDeletion: true
-    editable: true
+    disableDeletion: false
+    allowUiUpdates: true
     updateIntervalSeconds: 30
     options:
       path: /var/lib/grafana/dashboards

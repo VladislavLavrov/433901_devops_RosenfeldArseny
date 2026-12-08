@@ -1,36 +1,24 @@
 groups:
   - name: calculator-15-alerts
-    interval: 30s
     rules:
       - alert: CalculatorTargetDown
         expr: up{job="calculator-15"} == 0
-        for: 1m
+        for: 30s
         labels:
           severity: critical
         annotations:
           summary: "Калькулятор варианта 15 недоступен"
-          description: "Prometheus не может получить метрики приложения calculator-15 более одной минуты."
-
       - alert: CalculatorHighResponseTime
-        expr: |
-          (
-            sum(rate(http_server_request_duration_seconds_sum{job="calculator-15"}[5m]))
-            /
-            clamp_min(sum(rate(http_server_request_duration_seconds_count{job="calculator-15"}[5m])), 0.001)
-          ) > 0.5
-        for: 1m
+        expr: (sum(rate(http_server_request_duration_seconds_sum{job="calculator-15",http_route!="",http_route!="/metrics",http_route!="/healthz"}[5m])) / sum(rate(http_server_request_duration_seconds_count{job="calculator-15",http_route!="",http_route!="/metrics",http_route!="/healthz"}[5m]))) > 0.5
+        for: 30s
         labels:
           severity: warning
         annotations:
-          summary: "Высокое среднее время ответа калькулятора"
-          description: "Среднее время обработки HTTP-запросов превышает 0,5 секунды в течение одной минуты."
-
+          summary: "Среднее время ответа превышает 0,5 секунды"
       - alert: CalculatorHighServerErrorRate
-        expr: |
-          sum(rate(http_server_request_duration_seconds_count{job="calculator-15",http_response_status_code=~"5.."}[5m])) > 0.1
-        for: 1m
+        expr: sum(rate(http_server_request_duration_seconds_count{job="calculator-15",http_response_status_code=~"5.."}[2m])) > 0.1
+        for: 30s
         labels:
           severity: critical
         annotations:
-          summary: "Повышенная частота HTTP 5xx"
-          description: "Скорость серверных ошибок превышает 0,1 ошибки в секунду за окно 5 минут."
+          summary: "Частота HTTP 5xx превышает 0,1 ошибки в секунду"

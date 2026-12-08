@@ -1,50 +1,55 @@
-using _15_Calculator.Data;
-using _15_Calculator.Models;
-using _15_Calculator.Services;
-using Confluent.Kafka;
+using System.Diagnostics.Metrics;
+using Calculator15.Models;
 using Microsoft.AspNetCore.Mvc;
-using System.Text.Json;
 
-namespace _15_Calculator.Controllers
+namespace Calculator15.Controllers;
+
+public sealed class CalculatorController : Controller
 {
-    public class CalculatorController : Controller
+    private static readonly Meter Meter = new("Calculator15");
+    private static readonly Counter<long> Calculations = Meter.CreateCounter<long>("calculator.operations");
+
+    [HttpGet]
+    public IActionResult Index() => View(new CalculatorViewModel());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult Index(CalculatorViewModel model)
     {
-        private readonly CalculatorContext _context;
-        private readonly KafkaProducerHandler _producer;
-
-        public CalculatorController(CalculatorContext context, KafkaProducerHandler producer)
+        model.Result = null;
+        if (!ModelState.IsValid || model.A is null || model.B is null)
+            return View(model);
+        var a = model.A.Value;
+        var b = model.B.Value;
+        if (model.Operation is not ("add" or "subtract" or "multiply" or "divide"))
         {
-            _context = context;
-            _producer = producer;
+            ModelState.AddModelError(nameof(model.Operation), "Выберите допустимую операцию.");
+            return View(model);
         }
-
-        public IActionResult Index()
+        if (model.Operation == "divide" && b == 0)
         {
-            var data = _context.DataInputVariants
-                .OrderByDescending(x => x.ID_DataInputVariant)
-                .ToList();
-            return View(data);
+            ModelState.AddModelError(nameof(model.B), "Деление на ноль невозможно.");
+            return View(model);
         }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Calculate(double num1, double num2, Operation operation)
+        try
         {
-            var dataInputVariant = new DataInputVariant
+            model.Result = model.Operation switch
             {
-                Operand_1 = num1,
-                Operand_2 = num2,
-                Type_operation = operation,
+                "add" => a + b,
+                "subtract" => a - b,
+                "multiply" => a * b,
+                "divide" => a / b,
+                _ => throw new InvalidOperationException()
             };
-
-            var json = JsonSerializer.Serialize(dataInputVariant);
-            var bytes = System.Text.Encoding.UTF8.GetBytes(json);
-
-            await _producer.ProduceAsync(
-                "rozenfeld_15",
-                new Message<byte[], byte[]> { Value = bytes });
-
-            return RedirectToAction(nameof(Index));
+            Calculations.Add(1, new KeyValuePair<string, object?>("operation", model.Operation));
         }
+        catch (OverflowException)
+        {
+            ModelState.AddModelError(string.Empty, "Результат выходит за допустимый диапазон.");
+        }
+        return View(model);
     }
+
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public IActionResult Error() => StatusCode(500, "Внутренняя ошибка приложения.");
 }

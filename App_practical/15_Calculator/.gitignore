@@ -1,3 +1,8 @@
 .env
-monitoring/prometheus/data/
-monitoring/grafana/data/
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.backup
+__pycache__/

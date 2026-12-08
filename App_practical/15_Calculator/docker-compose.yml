@@ -1,22 +1,78 @@
+name: pr5-app-v15
 services:
-  mariadb:
-    container_name: web-mariadb-15
-    hostname: mariadb
-    image: mariadb:10.5
-    restart: always
-    environment:
-      MARIADB_ROOT_PASSWORD: password
-      MARIADB_DATABASE: webdb
-      MARIADB_USER: webdb
-      MARIADB_PASSWORD: password
-    ports:
-      - "0.0.0.0:5033:3306"
-
   web:
-    container_name: web-app-calculator-15
-    hostname: app
-    build: .
+    build:
+      context: ./15_Calculator
+      dockerfile: Dockerfile
+    image: pr5-calculator-15:local
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Demo__Enabled: "true"
     ports:
-      - "0.0.0.0:6015:5015"
-    depends_on:
-      - mariadb
+      - "${WEB_BIND:-0.0.0.0}:${WEB_PORT:-6015}:5015"
+    networks: [metrics]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "${MONITOR_BIND:-127.0.0.1}:${PROMETHEUS_PORT:-15015}:9090"
+    depends_on: [web, alertmanager]
+    networks: [metrics]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${MONITOR_BIND:-127.0.0.1}:${GRAFANA_PORT:-13015}:3000"
+    depends_on: [prometheus]
+    networks: [metrics]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    ports:
+      - "${MONITOR_BIND:-127.0.0.1}:${ALERTMANAGER_PORT:-19015}:9093"
+    depends_on: [receiver]
+    networks: [metrics]
+    restart: unless-stopped
+
+  receiver:
+    image: python:3.12-alpine
+    user: "65534:65534"
+    command: ["python", "-u", "/app/receiver.py"]
+    volumes:
+      - ./monitoring/alertmanager/receiver.py:/app/receiver.py:ro
+    networks: [metrics]
+    restart: unless-stopped
+
+networks:
+  metrics:
+    driver: bridge
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:

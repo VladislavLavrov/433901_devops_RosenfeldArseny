@@ -1,55 +1,37 @@
-@model IEnumerable<_15_Calculator.Data.DataInputVariant>
-@{
-    ViewData["Title"] = "Калькулятор";
-}
-
-<section class="card">
-    <h1>Калькулятор с Kafka</h1>
-    <p class="muted">Вариант 15. Операции передаются через Apache Kafka и сохраняются в MariaDB.</p>
-
-    <form method="post" asp-action="Calculate" class="calculator-form">
-        @Html.AntiForgeryToken()
-        <label>Первое число
-            <input type="number" step="any" name="num1" required />
-        </label>
-        <label>Операция
-            <select name="operation" required>
-                <option value="1">Сложение (+)</option>
-                <option value="2">Вычитание (−)</option>
-                <option value="3">Умножение (×)</option>
-                <option value="4">Деление (÷)</option>
-            </select>
-        </label>
-        <label>Второе число
-            <input type="number" step="any" name="num2" required />
-        </label>
-        <button type="submit">Посчитать</button>
+@model CalculatorViewModel
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Калькулятор — вариант 15</title>
+    <link rel="stylesheet" href="~/css/site.css" />
+</head>
+<body>
+<main>
+    <p class="eyebrow">DEVOPS · ПРАКТИЧЕСКАЯ РАБОТА № 5</p>
+    <h1>Калькулятор</h1>
+    <p class="sub">Вариант 15 · ASP.NET Core 8 · OpenTelemetry</p>
+    <form asp-controller="Calculator" asp-action="Index" method="post">
+        <div asp-validation-summary="All" class="errors"></div>
+        <label asp-for="A">Первое число</label>
+        <input asp-for="A" type="number" step="any" required />
+        <label asp-for="B">Второе число</label>
+        <input asp-for="B" type="number" step="any" required />
+        <label asp-for="Operation">Операция</label>
+        <select asp-for="Operation">
+            <option value="add">Сложение (+)</option>
+            <option value="subtract">Вычитание (−)</option>
+            <option value="multiply">Умножение (×)</option>
+            <option value="divide">Деление (÷)</option>
+        </select>
+        <button type="submit">Вычислить</button>
     </form>
-</section>
-
-<section class="card">
-    <h2>История операций</h2>
-    <div class="table-wrap">
-        <table>
-            <thead>
-                <tr>
-                    <th>Операнд 1</th>
-                    <th>Операция</th>
-                    <th>Операнд 2</th>
-                    <th>Результат</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in Model)
-                {
-                    <tr>
-                        <td>@item.Operand_1</td>
-                        <td>@item.Type_operation</td>
-                        <td>@item.Operand_2</td>
-                        <td>@item.Result</td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-    </div>
-</section>
+    @if (Model.Result.HasValue)
+    {
+        <div class="result"><span>Результат</span><strong>@Model.Result.Value.ToString("G29")</strong></div>
+    }
+    <footer>Розенфельд Арсений Дмитриевич · НМТ-433901</footer>
+</main>
+</body>
+</html>

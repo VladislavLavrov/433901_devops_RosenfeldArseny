@@ -1,0 +1,261 @@
+{
+  "id": null,
+  "uid": "calculator-15-pr5",
+  "title": "Калькулятор — вариант 15 | ПР №5",
+  "tags": [
+    "devops",
+    "variant-15"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "10s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Среднее время выполнения",
+      "description": "Средняя длительность HTTP-запроса за 5 минут: прирост суммы длительностей / прирост числа запросов.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-15"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(http_server_request_duration_seconds_sum{job=\"calculator-15\",http_route!=\"\",http_route!=\"/metrics\",http_route!=\"/healthz\"}[5m])) / sum(rate(http_server_request_duration_seconds_count{job=\"calculator-15\",http_route!=\"\",http_route!=\"/metrics\",http_route!=\"/healthz\"}[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-15"
+          },
+          "legendFormat": "Среднее",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.5
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Количество запросов",
+      "description": "Оценка количества запросов за последний час по маршрутам.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-15"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_route) (increase(http_server_request_duration_seconds_count{job=\"calculator-15\",http_route!=\"\",http_route!=\"/metrics\",http_route!=\"/healthz\"}[1h]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-15"
+          },
+          "legendFormat": "{{http_route}}",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Ошибки",
+      "description": "Количество HTTP 5xx за последние 10 минут.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-15"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(http_server_request_duration_seconds_count{job=\"calculator-15\",http_response_status_code=~\"5..\"}[10m])) or vector(0)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-15"
+          },
+          "legendFormat": "HTTP 5xx",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Доступность",
+      "description": "1 — Prometheus получает метрики; 0 — не получает.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-15"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"calculator-15\"}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-15"
+          },
+          "legendFormat": "up",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    }
+  ]
+}
